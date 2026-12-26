@@ -675,6 +675,40 @@
     html.js .reveal{opacity:1;transform:none;transition:none}
     .btn::after{display:none}
   }
+
+  /* ============================================================
+     Hero poster wall, large format: the covers are roughly
+     twice as big as before and sit flush with the bottom edge
+     of the hero. The wall is a clipped window only about as
+     tall as one cover is wide, so roughly two thirds of each
+     cover shows and the rest runs out of the hero, cut off
+     below with a soft fade into the black. The rating badges
+     at the top of the covers stay fully visible.
+     ============================================================ */
+  .hero{justify-content:flex-start;padding-bottom:0}
+  .hero-inner{margin-block:auto}
+  .wall{--pw:clamp(176px,26vh,240px);
+    height:calc(var(--pw) * 1.02);
+    margin-top:clamp(20px,3.4vh,36px);flex:none}
+  .wall::after{content:"";position:absolute;inset:auto 0 0 0;height:34px;z-index:4;pointer-events:none;
+    background:linear-gradient(180deg,transparent,#000)}
+  .wall-track{gap:18px;padding:10px 10px 0;align-items:flex-start}
+  .poster{width:var(--pw);border-radius:18px}
+  .rating{font-size:13.5px;padding:5px 11px;top:12px;right:12px}
+  .rating svg{width:12px;height:12px}
+  @media(max-width:680px){
+    .hero{padding-bottom:0}
+    .wall{--pw:clamp(132px,38vw,168px);margin-top:22px}
+    .wall-track{gap:12px;padding:8px 8px 0}
+    .poster{width:var(--pw);border-radius:15px}
+    .rating{font-size:12px;padding:4px 9px;top:9px;right:9px}
+  }
+  /* Short windows: covers scale down with the height so the
+     headline, buttons and the visible cover tops still share
+     the first screen */
+  @media(min-width:681px) and (max-height:700px){
+    .wall{--pw:clamp(150px,24vh,176px)}
+  }
 </style>
 </head>
 <body>
