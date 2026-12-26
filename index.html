@@ -1202,6 +1202,86 @@
     .wall-track{animation:none}
     html.js .src-card.reveal{transition:none}
   }
+
+  /* ============================================================
+     Phone navbar, one row: the app icon on the left, the
+     Home / Devices / Profiles / Services pill in the middle
+     and the install icon on the right all sit on the same
+     line at the same height — the pill no longer hangs in a
+     second row below. Type and pill padding scale fluidly
+     with the screen width so the row fits cleanly down to
+     the smallest phones, and the content below moves up
+     since the bar is only one row tall now.
+     ============================================================ */
+  @media(max-width:700px){
+    header{padding:12px 10px 8px}
+    header.scrolled{padding-top:10px}
+    .topbar{display:grid;grid-template-columns:42px minmax(0,1fr) 42px;
+      align-items:center;gap:4px}
+    .brand{justify-self:start}
+    .brand img{width:38px;height:38px;border-radius:10px}
+    .nav{position:relative;left:auto;top:auto;transform:none;
+      justify-self:center;max-width:100%;gap:1px;padding:3px}
+    .nav-pill{top:3px;bottom:3px}
+    .nav a{padding:7px clamp(5px,2.4vw - 2px,11px);
+      font-size:clamp(11px,3.45vw,13.5px);min-height:36px}
+    .btn-install{justify-self:end;width:42px;height:42px;min-height:42px}
+    .btn-install .install-icon{width:18px;height:18px}
+    /* One-row bar: content starts higher again */
+    .hero{padding-top:90px}
+    .screen{padding-top:94px}
+    #devices.screen,#profiles.screen,#services.screen,
+    #installation.screen{padding-top:94px}
+    section[id],.source[id],#profiles{scroll-margin-top:80px}
+    .stage-col{top:76px}
+  }
+
+  /* ============================================================
+     Phone, everything centred: the navbar row sits in the
+     middle, and headings, texts and buttons are centred
+     wherever it fits — section heads, device infos, profile
+     and service points (icon above the text), the connect
+     panel with its QR code and pills, the source cards, the
+     installation panel with its download button, and the
+     footer. Only the numbered install steps and the FAQ
+     rows stay left-aligned, where the number / plus icon
+     gutter needs a straight edge to read well.
+     ============================================================ */
+  @media(max-width:700px){
+    /* Navbar row centred as one line */
+    .topbar{margin-inline:auto}
+    .brand{justify-self:center}
+    .btn-install{justify-self:center}
+    /* Headings and intro texts */
+    h2,.section-head,.install-head{text-align:center}
+    .lead,.section-head .lead{margin-inline:auto;text-align:center}
+    .hero p{margin-inline:auto}
+    .hero-cta{justify-content:center}
+    /* Device infos below the scene */
+    .dev-labels{text-align:center}
+    .dev-labels li{justify-content:center;text-align:center}
+    /* Profile / service points: icon centred above the text */
+    .ticks li{flex-direction:column;align-items:center;text-align:center}
+    /* Connect panel: QR, text, options and pills centred */
+    #services .source{justify-items:center;text-align:center}
+    #services .source p{margin-inline:auto}
+    .src-options{margin-inline:auto;width:100%}
+    .src-option{text-align:center}
+    #services .src-pills{justify-content:center}
+    /* Source cards */
+    .src-card{text-align:center}
+    /* Installation: heading, panel head, text and button */
+    #installation .install-head .tabs{margin-inline:auto}
+    #installation .tab-panel{text-align:center}
+    .panel-head{justify-content:center}
+    .dl-meta{margin-inline:auto}
+    .note{text-align:center}
+    .steps{text-align:left}
+    /* Footer */
+    .foot{flex-direction:column;align-items:center;text-align:center}
+    .foot nav{justify-content:center;margin-left:0}
+    .legal{margin-inline:auto;text-align:center}
+  }
 </style>
 </head>
 <body>
