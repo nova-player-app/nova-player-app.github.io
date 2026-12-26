@@ -1282,6 +1282,42 @@
     .foot nav{justify-content:center;margin-left:0}
     .legal{margin-inline:auto;text-align:center}
   }
+
+  /* ============================================================
+     Motion fix (real phone): the poster drift is driven by the
+     script (requestAnimationFrame), not by a CSS animation, so
+     it starts immediately and keeps running on the phone too —
+     "remove animations" / reduced-motion settings, a sticky
+     touch-hover or overflow clipping can no longer stop it.
+     Only a real mouse hovering the wall pauses it briefly.
+     The navbar pill glides in one clean movement: the header
+     no longer changes its padding while scrolling (no layout
+     shift under the pill), hover states do not stick on touch,
+     and the text colour cross-fades in step with the pill.
+     ============================================================ */
+  .wall{opacity:1;animation:none}
+  .wall-track{animation:none!important;animation-play-state:running!important;
+    will-change:transform;transform:translate3d(0,0,0);
+    -webkit-backface-visibility:hidden;backface-visibility:hidden}
+  .wall:hover .wall-track{animation-play-state:running!important}
+  @media(prefers-reduced-motion:reduce){
+    /* The script keeps the covers drifting; every other
+       animation on the page still respects the setting. */
+    .wall-track{animation:none!important}
+  }
+  @media(hover:none),(pointer:coarse){
+    .poster:hover{transform:none;box-shadow:none}
+    .nav a:hover{background:transparent;color:#ececf0}
+    .nav a.active:hover{background:transparent;color:#000}
+  }
+  header{transition:none}
+  header.scrolled{padding-top:18px}
+  @media(max-width:700px){header.scrolled{padding-top:12px}}
+  .nav-pill{will-change:transform,width;
+    transition:transform .52s cubic-bezier(.32,.72,.24,1),
+      width .52s cubic-bezier(.32,.72,.24,1),opacity .3s ease}
+  .nav a{transition:color .45s ease,background .3s ease;
+    -webkit-tap-highlight-color:transparent}
 </style>
 </head>
 <body>
@@ -1682,6 +1718,56 @@
   }).join("");
   wall.innerHTML = wallHTML + wallHTML;
 
+  /* Poster drift, driven by requestAnimationFrame instead of a
+     CSS animation: it starts the moment the page loads and runs
+     permanently — also on a real phone, where a CSS animation
+     can be stopped by the "remove animations" / reduced-motion
+     setting or by a sticky touch-hover pause. Touching or
+     scrolling over the covers never pauses it; only a real
+     mouse hovering the wall does (desktop), and it only rests
+     while the wall is far off screen or the tab is hidden,
+     resuming seamlessly where it left off. */
+  var wallBox = wall.parentElement;
+  var loopW = 0, driftPos = 0, driftLast = null;
+  var wallVisible = true, wallMouseHover = false;
+  function measureWall(){
+    if(wall.children.length > TITLES.length){
+      loopW = wall.children[TITLES.length].offsetLeft -
+              wall.children[0].offsetLeft;
+      if(loopW > 0) driftPos = driftPos % loopW;
+    }
+  }
+  measureWall();
+  function driftStep(t){
+    requestAnimationFrame(driftStep);
+    if(driftLast === null){ driftLast = t; return; }
+    var dt = Math.min(t - driftLast, 50);
+    driftLast = t;
+    if(!wallVisible || wallMouseHover || document.hidden || loopW <= 0) return;
+    /* One full loop in 42 seconds, as before — the speed scales
+       with the cover size, so it looks the same at every width. */
+    driftPos = (driftPos + loopW / 42000 * dt) % loopW;
+    wall.style.transform = "translate3d(" + (-driftPos) + "px,0,0)";
+  }
+  requestAnimationFrame(driftStep);
+  if("IntersectionObserver" in window && wallBox){
+    new IntersectionObserver(function(entries){
+      wallVisible = entries[0].isIntersecting;
+    }, {rootMargin:"200px 0px 200px 0px"}).observe(wallBox);
+  }
+  if(wallBox){
+    wallBox.addEventListener("pointerenter", function(e){
+      if(e.pointerType === "mouse") wallMouseHover = true;
+    });
+    wallBox.addEventListener("pointerleave", function(e){
+      if(e.pointerType === "mouse") wallMouseHover = false;
+    });
+  }
+  window.addEventListener("resize", measureWall);
+  window.addEventListener("orientationchange", function(){
+    setTimeout(measureWall, 60);
+  });
+
   /* Decorative QR pattern */
   var qr = document.getElementById("qr"), cells = "";
   var seed = 7;
@@ -1711,13 +1797,23 @@
      neighbouring area peeking in. */
   var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   function scrollToTarget(el, instant){
-    if(!el) return;
-    var behavior = (instant || reduceMotion.matches) ? "auto" : "smooth";
+    if(!el) return window.scrollY;
     var y = el.id === "top" ? 0 :
       el.getBoundingClientRect().top + window.scrollY;
     var max = document.documentElement.scrollHeight - window.innerHeight;
     y = Math.max(0, Math.min(y, max));
-    window.scrollTo({top:y, behavior:behavior});
+    if(instant || reduceMotion.matches){
+      /* "auto" would still smooth-scroll because of the CSS
+         scroll-behavior, so switch it off for the jump. */
+      var root = document.documentElement;
+      var prev = root.style.scrollBehavior;
+      root.style.scrollBehavior = "auto";
+      window.scrollTo(0, y);
+      root.style.scrollBehavior = prev;
+    } else {
+      window.scrollTo({top:y, behavior:"smooth"});
+    }
+    return y;
   }
   document.querySelectorAll('a[href^="#"]').forEach(function(link){
     link.addEventListener("click", function(e){
@@ -1726,7 +1822,11 @@
       if(!el) return;
       e.preventDefault();
       history.pushState(null, "", "#" + id);
-      scrollToTarget(el, false);
+      var y = scrollToTarget(el, false);
+      /* The pill glides straight to the clicked item and stays
+         there during the scroll — it does not step through the
+         areas in between or bounce back. */
+      if(isNavSection(id)){ setActiveNav(id); lockNav(id, y); }
     });
   });
   if(location.hash){
@@ -1735,8 +1835,10 @@
     });
   }
   window.addEventListener("popstate", function(){
-    var el = location.hash && document.getElementById(location.hash.slice(1));
-    scrollToTarget(el || document.getElementById("top"), false);
+    var id = location.hash ? location.hash.slice(1) : "top";
+    var el = document.getElementById(id) || document.getElementById("top");
+    var y = scrollToTarget(el, false);
+    if(isNavSection(el.id)){ setActiveNav(el.id); lockNav(el.id, y); }
   });
 
   /* Calm reveal: areas fade in and rise slightly as they scroll
@@ -1762,62 +1864,147 @@
     });
   }
 
-  /* Nav pill glides to the area currently on screen: one white
-     pill slides and stretches to the active item instead of the
-     highlight jumping from link to link. */
+  /* Navbar pill: one white pill glides to the active item.
+     Which area is active is worked out from the scroll position
+     alone (a probe line at 42% of the screen height, the last
+     area whose top has passed it wins) — always exactly one
+     answer, in both scroll directions. The old
+     IntersectionObserver band could report two areas at once
+     when scrolling up and let the lower one win, so the pill
+     stayed stuck on Devices on the way back to Home.
+     While a click scrolls to its target, the pill is locked to
+     that target: it glides there once, directly, without
+     stepping through the areas in between, and only hands back
+     to the scroll position once the scroll has arrived (or the
+     user grabs the page themselves). */
   var navPill = document.querySelector(".nav-pill");
-  var pillPlaced = false;
-  function movePill(link){
+  var navBox = document.querySelector(".nav");
+  var navSections = [
+    {id:"top",          el:document.querySelector(".hero")},
+    {id:"devices",      el:document.getElementById("devices")},
+    {id:"profiles",     el:document.getElementById("profiles")},
+    {id:"services",     el:document.getElementById("services")},
+    {id:"installation", el:document.getElementById("installation")}
+  ].filter(function(s){ return !!s.el; });
+  function isNavSection(id){
+    return navSections.some(function(s){ return s.id === id; });
+  }
+  var currentNavId = null;
+  var pillLink = null, pillLeft = -1, pillWidth = -1;
+  function movePill(link, instant){
     if(!navPill) return;
-    if(!link){ navPill.style.opacity = "0"; return; }
-    if(!pillPlaced) navPill.classList.add("no-anim");
-    navPill.style.width = link.offsetWidth + "px";
-    navPill.style.transform = "translateX(" + link.offsetLeft + "px)";
+    if(!link){
+      /* Installation: pill fades out where it is, so it glides
+         back in from the same spot instead of jumping. */
+      navPill.style.opacity = "0";
+      pillLink = null;
+      return;
+    }
+    var left = link.offsetLeft, width = link.offsetWidth;
+    if(!instant && link === pillLink && left === pillLeft &&
+       width === pillWidth && navPill.style.opacity === "1") return;
+    if(instant) navPill.classList.add("no-anim");
+    navPill.style.width = width + "px";
+    navPill.style.transform = "translate3d(" + left + "px,0,0)";
     navPill.style.opacity = "1";
-    if(!pillPlaced){
+    if(instant){
       void navPill.offsetWidth;
       navPill.classList.remove("no-anim");
-      pillPlaced = true;
     }
+    pillLink = link; pillLeft = left; pillWidth = width;
   }
-  function setActiveNav(id){
+  function setActiveNav(id, instant){
+    if(id === currentNavId && !instant) return;
+    currentNavId = id;
     var current = null;
     document.querySelectorAll(".nav a, .btn-install").forEach(function(a){
       var on = a.getAttribute("href").slice(1) === id;
       a.classList.toggle("active", on);
       if(on && a.closest(".nav")) current = a;
     });
-    movePill(current);
+    movePill(current, instant);
   }
-  document.querySelectorAll(".nav a").forEach(function(a){
-    a.addEventListener("click", function(){
-      setActiveNav(a.getAttribute("href").slice(1));
+  function navIdFromScroll(){
+    var probe = window.scrollY + window.innerHeight * 0.42;
+    var id = "top";
+    navSections.forEach(function(s){
+      var top = s.id === "top" ? 0 :
+        s.el.getBoundingClientRect().top + window.scrollY;
+      if(probe >= top) id = s.id;
     });
-  });
-  window.addEventListener("resize", function(){
-    var current = document.querySelector(".nav a.active");
-    if(current){
-      navPill.classList.add("no-anim");
-      movePill(current);
-      void navPill.offsetWidth;
-      navPill.classList.remove("no-anim");
-    }
-  });
-  if("IntersectionObserver" in window){
-    var navIO = new IntersectionObserver(function(entries){
-      entries.forEach(function(entry){
-        if(!entry.isIntersecting) return;
-        setActiveNav(entry.target.id || "top");
-      });
-    }, {rootMargin:"-42% 0px -52% 0px"});
-    [document.querySelector(".hero"),
-     document.getElementById("devices"),
-     document.getElementById("profiles"),
-     document.getElementById("services"),
-     document.getElementById("installation")
-    ].forEach(function(el){ if(el) navIO.observe(el); });
+    return id;
   }
-
+  var navLockId = null, navLockY = 0, navLockTimer = null;
+  function lockNav(id, y){
+    navLockId = id; navLockY = y;
+    if(navLockTimer) clearTimeout(navLockTimer);
+    /* Safety net only: arrival / scrollend / user input unlock
+       much sooner; this just guarantees the lock never sticks. */
+    navLockTimer = setTimeout(unlockNav, 3000);
+    if(Math.abs(window.scrollY - y) < 2){
+      /* Already there: no scroll will happen, unlock at once. */
+      setTimeout(unlockNav, 60);
+    }
+  }
+  function unlockNav(){
+    if(navLockTimer){ clearTimeout(navLockTimer); navLockTimer = null; }
+    if(navLockId === null) return;
+    navLockId = null;
+    setActiveNav(navIdFromScroll());
+  }
+  var navTicking = false;
+  window.addEventListener("scroll", function(){
+    if(navTicking) return;
+    navTicking = true;
+    requestAnimationFrame(function(){
+      navTicking = false;
+      if(navLockId !== null){
+        if(Math.abs(window.scrollY - navLockY) < 2) unlockNav();
+        return;
+      }
+      setActiveNav(navIdFromScroll());
+    });
+  }, {passive:true});
+  if("onscrollend" in window){
+    window.addEventListener("scrollend", unlockNav, {passive:true});
+  }
+  /* The user grabbing the page cancels the click lock at once,
+     so the pill follows their scroll again immediately. */
+  ["wheel","touchstart"].forEach(function(type){
+    window.addEventListener(type, function(){
+      if(navLockId !== null) unlockNav();
+    }, {passive:true});
+  });
+  window.addEventListener("keydown", function(e){
+    if(navLockId !== null &&
+       ["ArrowUp","ArrowDown","PageUp","PageDown","Home","End"," "]
+         .indexOf(e.key) !== -1) unlockNav();
+  });
+  /* Reposition only when the nav actually changed width (rotation,
+     window resize) — the phone browser bar showing/hiding fires
+     height-only resizes and must not snap the pill mid-glide. */
+  var lastNavWidth = navBox ? navBox.clientWidth : 0;
+  window.addEventListener("resize", function(){
+    if(!navBox) return;
+    var w = navBox.clientWidth;
+    if(Math.abs(w - lastNavWidth) < 1) return;
+    lastNavWidth = w;
+    var current = document.querySelector(".nav a.active");
+    if(current) movePill(current, true);
+    if(navLockId === null) setActiveNav(navIdFromScroll());
+  });
+  /* First placement without animation, once layout is settled. */
+  setActiveNav(navIdFromScroll(), true);
+  window.addEventListener("load", function(){
+    if(navLockId === null) setActiveNav(navIdFromScroll(), true);
+    lastNavWidth = navBox ? navBox.clientWidth : lastNavWidth;
+  });
+  if(document.fonts && document.fonts.ready){
+    document.fonts.ready.then(function(){
+      var current = document.querySelector(".nav a.active");
+      if(current) movePill(current, true);
+    });
+  }
   /* FAQ */
   document.querySelectorAll(".faq-item").forEach(function(item){
     var q = item.querySelector(".faq-q");
