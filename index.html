@@ -1152,6 +1152,17 @@
     #devices .family{width:100%}
     #devices.screen,#profiles.screen,#services.screen,#installation.screen{padding-top:88px}
   }
+  /* Phone navbar: only the app icon on the left (no NOVA word)
+     and an install icon instead of the Install word on the
+     right — no menu button, the nav pill stays as it is.
+     iPad and PC keep the wordmark and the Install word. */
+  .btn-install .install-icon{display:none}
+  @media(max-width:700px){
+    .brand .wordmark{display:none}
+    .btn-install .install-label{display:none}
+    .btn-install .install-icon{display:block;width:19px;height:19px;flex:none}
+    .btn-install{width:42px;height:42px;min-height:42px;padding:0;border-radius:50%}
+  }
   @media(prefers-reduced-motion:reduce){
     .wall-track{animation:none}
   }
@@ -1169,7 +1180,7 @@
       <a href="#profiles">Profiles</a>
       <a href="#services">Services</a>
     </nav>
-    <a class="btn btn-white btn-install" href="#installation">Install</a>
+    <a class="btn btn-white btn-install" href="#installation" aria-label="Install"><span class="install-label">Install</span><svg class="install-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15 7.5 10.5M4 19.5h16"/></svg></a>
   </div>
 </header>
 
